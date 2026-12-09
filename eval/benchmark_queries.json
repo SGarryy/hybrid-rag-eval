@@ -1,0 +1,226 @@
+[
+  {
+    "id": "q01",
+    "category": "conceptual",
+    "query": "How does the Edge API Gateway circuit breaker trip to OPEN state and recover?",
+    "expected_doc_id": "api_gateway_errors.md",
+    "expected_keyword": "HALF_OPEN",
+    "unanswerable": false
+  },
+  {
+    "id": "q02",
+    "category": "conceptual",
+    "query": "How does the Payment Webhook Dispatcher sign outbound events and prevent replay attacks?",
+    "expected_doc_id": "payment_webhooks_guide.md",
+    "expected_keyword": "X-Pay-Signature-256",
+    "unanswerable": false
+  },
+  {
+    "id": "q03",
+    "category": "conceptual",
+    "query": "Why does taskd limit unacknowledged pre-fetched messages per worker pod?",
+    "expected_doc_id": "distributed_worker_queues.md",
+    "expected_keyword": "prefetch-multiplier",
+    "unanswerable": false
+  },
+  {
+    "id": "q04",
+    "category": "conceptual",
+    "query": "What happens when an already-used refresh token is replayed in the Identity Service?",
+    "expected_doc_id": "auth_jwt_troubleshooting.md",
+    "expected_keyword": "family",
+    "unanswerable": false
+  },
+  {
+    "id": "q05",
+    "category": "conceptual",
+    "query": "Why does PostgreSQL Patroni use synchronous_commit=remote_apply for financial ledger writes?",
+    "expected_doc_id": "postgres_failover_runbook.md",
+    "expected_keyword": "remote_apply",
+    "unanswerable": false
+  },
+  {
+    "id": "q06",
+    "category": "conceptual",
+    "query": "Why must Kubernetes deployments configure a preStop sleep 10 hook before pod shutdown?",
+    "expected_doc_id": "kubernetes_ingress_spec.md",
+    "expected_keyword": "preStop",
+    "unanswerable": false
+  },
+  {
+    "id": "q07",
+    "category": "conceptual",
+    "query": "How does tail_sampling in the OpenTelemetry Collector decide which traces to keep?",
+    "expected_doc_id": "observability_telemetry_spec.md",
+    "expected_keyword": "750ms",
+    "unanswerable": false
+  },
+  {
+    "id": "q08",
+    "category": "exact_code",
+    "query": "What causes ERR_409_CONFLICT and how do I fix it?",
+    "expected_doc_id": "api_gateway_errors.md",
+    "expected_keyword": "ERR_409_CONFLICT",
+    "unanswerable": false
+  },
+  {
+    "id": "q09",
+    "category": "exact_code",
+    "query": "How do I troubleshoot ERR_502_UPSTREAM_TLS with gwctl?",
+    "expected_doc_id": "api_gateway_errors.md",
+    "expected_keyword": "ERR_502_UPSTREAM_TLS",
+    "unanswerable": false
+  },
+  {
+    "id": "q10",
+    "category": "exact_code",
+    "query": "Which gwctl command uses --drain-timeout=45s during a rolling restart?",
+    "expected_doc_id": "api_gateway_errors.md",
+    "expected_keyword": "--drain-timeout=45s",
+    "unanswerable": false
+  },
+  {
+    "id": "q11",
+    "category": "exact_code",
+    "query": "How do I resolve ERR_PAY_904_SHARD_LOCK in the settlement worker?",
+    "expected_doc_id": "payment_webhooks_guide.md",
+    "expected_keyword": "ERR_PAY_904_SHARD_LOCK",
+    "unanswerable": false
+  },
+  {
+    "id": "q12",
+    "category": "exact_code",
+    "query": "What flags does payctl webhook replay --max-workers=8 --dry-run take for DLQ recovery?",
+    "expected_doc_id": "payment_webhooks_guide.md",
+    "expected_keyword": "payctl webhook replay",
+    "unanswerable": false
+  },
+  {
+    "id": "q13",
+    "category": "exact_code",
+    "query": "What triggers ERR_QUEUE_701_VISIBILITY_EXPIRED in Redis Streams workers?",
+    "expected_doc_id": "distributed_worker_queues.md",
+    "expected_keyword": "ERR_QUEUE_701_VISIBILITY_EXPIRED",
+    "unanswerable": false
+  },
+  {
+    "id": "q14",
+    "category": "exact_code",
+    "query": "What are the default --ack-deadline=120s and --heartbeat-interval=15s values in taskd?",
+    "expected_doc_id": "distributed_worker_queues.md",
+    "expected_keyword": "--heartbeat-interval=15s",
+    "unanswerable": false
+  },
+  {
+    "id": "q15",
+    "category": "exact_code",
+    "query": "How do I fix ERR_AUTH_101_KID_MISSING across edge proxies?",
+    "expected_doc_id": "auth_jwt_troubleshooting.md",
+    "expected_keyword": "ERR_AUTH_101_KID_MISSING",
+    "unanswerable": false
+  },
+  {
+    "id": "q16",
+    "category": "exact_code",
+    "query": "Which pg_rewind command repairs ERR_PG_615_WAL_DIVERGENCE on a stale primary?",
+    "expected_doc_id": "postgres_failover_runbook.md",
+    "expected_keyword": "ERR_PG_615_WAL_DIVERGENCE",
+    "unanswerable": false
+  },
+  {
+    "id": "q17",
+    "category": "exact_code",
+    "query": "What causes ERR_ING_520_HEADER_OVERFLOW in the Envoy Ingress Controller?",
+    "expected_doc_id": "kubernetes_ingress_spec.md",
+    "expected_keyword": "ERR_ING_520_HEADER_OVERFLOW",
+    "unanswerable": false
+  },
+  {
+    "id": "q18",
+    "category": "exact_code",
+    "query": "How do I mitigate ERR_OTEL_507_MEM_LIMITER in the OpenTelemetry Collector?",
+    "expected_doc_id": "observability_telemetry_spec.md",
+    "expected_keyword": "ERR_OTEL_507_MEM_LIMITER",
+    "unanswerable": false
+  },
+  {
+    "id": "q19",
+    "category": "multi_chunk",
+    "query": "List all five webhook retry delays before an event enters webhooks.dlq.",
+    "expected_doc_id": "payment_webhooks_guide.md",
+    "expected_keyword": "3600s",
+    "unanswerable": false
+  },
+  {
+    "id": "q20",
+    "category": "multi_chunk",
+    "query": "How does Redis memory backpressure work at 85% and 92% RSS and how does XAUTOCLAIM reclaim zombie jobs?",
+    "expected_doc_id": "distributed_worker_queues.md",
+    "expected_keyword": "XAUTOCLAIM",
+    "unanswerable": false
+  },
+  {
+    "id": "q21",
+    "category": "multi_chunk",
+    "query": "What are the exact steps to run a planned zero-downtime Patroni switchover with PgBouncer?",
+    "expected_doc_id": "postgres_failover_runbook.md",
+    "expected_keyword": "patronictl switchover",
+    "unanswerable": false
+  },
+  {
+    "id": "q22",
+    "category": "multi_chunk",
+    "query": "How do you configure Envoy max_header_size and canary-weight 20% routing for beta cohorts?",
+    "expected_doc_id": "kubernetes_ingress_spec.md",
+    "expected_keyword": "canary-weight",
+    "unanswerable": false
+  },
+  {
+    "id": "q23",
+    "category": "multi_chunk",
+    "query": "What batch-send-size and flush-interval defaults does otel-collector use and where must memory_limiter sit in the pipeline?",
+    "expected_doc_id": "observability_telemetry_spec.md",
+    "expected_keyword": "4096",
+    "unanswerable": false
+  },
+  {
+    "id": "q24",
+    "category": "unanswerable",
+    "query": "What is the Kubernetes GPU scheduling quota for distributed PyTorch training jobs?",
+    "expected_doc_id": null,
+    "expected_keyword": null,
+    "unanswerable": true
+  },
+  {
+    "id": "q25",
+    "category": "unanswerable",
+    "query": "How do I configure MongoDB Atlas shard keys for multi-region transactions?",
+    "expected_doc_id": null,
+    "expected_keyword": null,
+    "unanswerable": true
+  },
+  {
+    "id": "q26",
+    "category": "unanswerable",
+    "query": "What is the corporate expense reimbursement cap for international conference travel?",
+    "expected_doc_id": null,
+    "expected_keyword": null,
+    "unanswerable": true
+  },
+  {
+    "id": "q27",
+    "category": "unanswerable",
+    "query": "Which Apollo Router GraphQL Federation directive resolves N+1 dataloader batching?",
+    "expected_doc_id": null,
+    "expected_keyword": null,
+    "unanswerable": true
+  },
+  {
+    "id": "q28",
+    "category": "unanswerable",
+    "query": "What sourdough starter hydration ratio is recommended for artisan loaves?",
+    "expected_doc_id": null,
+    "expected_keyword": null,
+    "unanswerable": true
+  }
+]
