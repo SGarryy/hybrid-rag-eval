@@ -1,26 +1,47 @@
 # `hybrid-rag-eval` — Hybrid Dense + BM25 + Cross-Encoder RAG & Evaluation Engine
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 A transparent, modular Python Retrieval-Augmented Generation (RAG) engine and 3-way evaluation benchmark comparing **Dense Vector Search** (`ChromaDB`), **Sparse Lexical Search** (`BM25Okapi`) fused with **Reciprocal Rank Fusion (`k=60`)**, and **Two-Stage Cross-Encoder Reranking** (`cross-encoder/ms-marco-MiniLM-L-6-v2`) with deterministic refusal gating and strict `[filename:pX]` citation grounding.
 
-Built with plain, readable Python OOP classes (`DocumentIngestor`, `HybridRetriever`, `CrossReranker`, `LLMRouter`, `HybridRAGPipeline`, `RAGEvaluator`)—zero `LangChain`/`LlamaIndex` abstraction layers.
+Built with modular, composition-based Python classes (`DocumentIngestor`, `HybridRetriever`, `CrossReranker`, `LLMRouter`, `HybridRAGPipeline`, `RAGEvaluator`) without heavyweight orchestration layers (`LangChain`, `LlamaIndex`).
 
 ---
 
-## Architecture Overview
+## System Architecture
+
+- **API Layer (`api/main.py`):** `FastAPI` service initializing models once via lifespan context and exposing `GET /`, `GET /api/health`, `GET /api/documents`, `POST /api/upload`, and `POST /api/ask`.
+- **Ingestion & Canonical Store (`DocumentIngestor` in `rag/ingestor.py`):** Validates `.pdf`/`.md` payloads (`10 MB` cap, `%PDF-` magic-byte verification, `< 30` char scanned-PDF rejection, UUID-prefixed path-traversal sanitization), splits text into `500`-char chunks with `80`-char overlap, persists `data/chunks_store.json`, and synchronizes index updates under `threading.Lock()`.
+- **Dual-Index Hybrid Retrieval (`HybridRetriever` in `rag/retriever.py`):** Combines dense cosine similarity search in `ChromaDB` (`all-MiniLM-L6-v2`, Top-15) and lexical `BM25Okapi` search (Top-15) using the shared `[a-z0-9_-]+` regex tokenizer, fused via Reciprocal Rank Fusion (`k=60`).
+- **Second-Stage Reranker & Refusal Gate (`CrossReranker` in `rag/reranker.py`):** Scores `(query, chunk)` pairs with `cross-encoder/ms-marco-MiniLM-L-6-v2` and short-circuits with `"Insufficient evidence in provided documents."` whenever the top logit is `< -2.0`.
+- **LLM Failover & Grounded Pipeline (`LLMRouter` in `rag/llm_client.py`, `HybridRAGPipeline` in `rag/pipeline.py`):** Isolates retrieved chunks inside `<context>...</context>` XML delimiters, enforces inline `[filename:pX]` citations, and routes generation across `gemini-3.5-flash-lite` (`tenacity` backoff) -> `qwen/qwen3.8-27b` (`groq`) -> deterministic extractive fallback.
+- **3-Way Benchmark Harness (`RAGEvaluator` in `eval/run_eval.py`):** Evaluates `vector_only`, `hybrid_rrf`, and `hybrid_rerank` head-to-head on `Recall@5`, `MRR`, refusal accuracy, and latency.
+
+---
+
+## End-to-End Pipeline Flowchart
 
 ```mermaid
-flowchart LR
-    Docs["Corpus & Uploads (.pdf / .md)"] --> Ing["DocumentIngestor (500/80 chunks, Lock)"]
-    Ing --> Store["data/chunks_store.json"]
-    Ing --> Chroma["ChromaDB Dense (all-MiniLM-L6-v2)"]
-    Ing --> BM25["BM25Okapi Sparse ([a-z0-9_-]+)"]
-    Query["User Query"] --> Ret["HybridRetriever"]
-    Chroma --> Ret
-    BM25 --> Ret
-    Ret -->|"Top-15 Dense + Top-15 BM25 -> RRF (k=60)"| Rerank["CrossReranker (ms-marco-MiniLM-L-6-v2)"]
-    Rerank -->|"top_score < -2.0"| Refuse["Early Refusal: Insufficient evidence"]
-    Rerank -->|"top_score >= -2.0 (Top-4)"| Router["LLMRouter (Gemini -> Groq -> Extractive Fallback)"]
-    Router --> Answer["Cited Answer [filename:pX] + Evidence Scores"]
+flowchart TB
+    subgraph Ingest["Document Ingestion Flow"]
+        Files["Corpus & Uploads (.pdf / .md)"] --> Validate["Validate ext, 10MB cap, %PDF- magic bytes, >=30 chars"]
+        Validate --> Chunk["DocumentIngestor: 500/80 chunking (threading.Lock)"]
+        Chunk --> Store["data/chunks_store.json"]
+        Chunk --> DenseIdx["ChromaDB Dense Index (all-MiniLM-L6-v2)"]
+        Chunk --> SparseIdx["BM25Okapi Sparse Index ([a-z0-9_-]+)"]
+    end
+
+    subgraph QueryFlow["Query & Retrieval Flow"]
+        UserQ["User Query (POST /api/ask)"] --> DenseQ["ChromaDB Top-15"]
+        UserQ --> BM25Q["BM25Okapi Top-15"]
+        DenseQ --> RRF["Reciprocal Rank Fusion (k=60)"]
+        BM25Q --> RRF
+        RRF -->|"Top-15 Candidates"| Rerank["CrossReranker (ms-marco-MiniLM-L-6-v2)"]
+        Rerank --> Gate{"Top Logit < -2.0?"}
+        Gate -->|"Yes"| Refuse["Refuse: Insufficient evidence in provided documents."]
+        Gate -->|"No (Top-4 in <context> XML)"| Router["LLMRouter: Gemini -> Groq -> Extractive Fallback"]
+        Router --> Cited["Cited Answer [filename:pX] + Evidence Scores"]
+    end
 ```
 
 ---
@@ -119,10 +140,18 @@ hybrid-rag-eval/
 │   └── run_eval.py              # RAGEvaluator 3-way comparison harness
 ├── frontend/index.html          # Single-page Tailwind UI with mode toggle & score inspector
 ├── tests/
+│   ├── conftest.py              # Test path bootstrap
 │   ├── test_retrieval.py        # Tokenizer, RRF math, BM25 rescue, reranker & router tests
 │   └── test_security.py         # Path traversal, magic bytes, scanned PDF & API tests
 ├── docs/                        # PRD.md and TECH_SPEC.md
 ├── .env.example
+├── LICENSE
 ├── requirements.txt
 └── README.md
 ```
+
+---
+
+## License
+
+This project is licensed under the [MIT License](LICENSE) — Copyright (c) 2026 Gaurav Singh.

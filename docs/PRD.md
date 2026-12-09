@@ -64,7 +64,7 @@ Standard Retrieval-Augmented Generation (RAG) applications rely exclusively on d
 ---
 
 ## 5. Non-Goals (Out of Scope)
-* User authentication / JWT RBAC (already implemented in Project 1 `sql-copilot`).
+* User authentication, multi-tenant isolation, and JWT RBAC (the service operates as a single-tenant internal engineering knowledge base).
 * Optical Character Recognition (OCR) for scanned image-only PDFs.
 * Heavy orchestration frameworks (`LangChain`, `LlamaIndex`); all retrieval, RRF fusion, reranking, and evaluation metrics are implemented directly in transparent, modular Python classes.
 

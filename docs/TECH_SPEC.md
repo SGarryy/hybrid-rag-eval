@@ -1,7 +1,7 @@
 # Technical Specification (`TECH_SPEC.md`): `hybrid-rag-eval`
 
 ## 1. Architecture & Coding Style
-* **Design Philosophy:** Plain, transparent, Sem-1 OOP Python classes (`DocumentIngestor`, `HybridRetriever`, `CrossReranker`, `LLMRouter`, `HybridRAGPipeline`, `RAGEvaluator`). Avoid Abstract Base Classes, Factory/Singleton boilerplate, and heavyweight orchestration wrappers (`LangChain`, `LlamaIndex`) so all retrieval formulas (`BM25`, `RRF`, `Recall@5`, `MRR`) remain directly readable in code.
+* **Design Philosophy:** Modular, composition-based Python classes (`DocumentIngestor`, `HybridRetriever`, `CrossReranker`, `LLMRouter`, `HybridRAGPipeline`, `RAGEvaluator`). Avoid Abstract Base Classes, Factory/Singleton boilerplate, and heavyweight orchestration wrappers (`LangChain`, `LlamaIndex`) so all retrieval formulas (`BM25`, `RRF`, `Recall@5`, `MRR`) remain directly readable in code.
 * **Runtime & Concurrency:** Single-node `FastAPI` + `uvicorn` server loading embedding and cross-encoder models once at startup via lifespan context. Read queries execute thread-safely in memory; index mutations (`POST /api/upload`) are serialized via `threading.Lock()`.
 
 ---
@@ -130,15 +130,3 @@ hybrid-rag-eval/
   * **`MRR`:** Mean Reciprocal Rank of the first relevant chunk.
   * **`Refusal Accuracy (%)`:** Fraction of unanswerable trap queries properly refused.
   * **`Avg Latency (ms)`:** Mean retrieval + reranking time per query.
-
----
-
-## 8. Incremental Build Milestones
-1. **Milestone 1:** Repo scaffold, `docs/PRD.md`, `docs/TECH_SPEC.md`, `.gitignore`, `.env.example`, `requirements.txt`.
-2. **Milestone 2:** Sample technical/API corpus (`data/corpus/`) + `rag/config.py`, `rag/models.py`, and `rag/ingestor.py`.
-3. **Milestone 3:** `rag/retriever.py` (ChromaDB dense + BM25 sparse + shared tokenizer + RRF).
-4. **Milestone 4:** `rag/reranker.py` (Cross-Encoder scoring + logit refusal gate) + `rag/llm_client.py` (Gemini -> Groq -> extractive fallback) + `rag/pipeline.py`.
-5. **Milestone 5:** FastAPI backend (`api/main.py`) with upload validation and security controls.
-6. **Milestone 6:** Single-page frontend (`frontend/index.html`) with live retrieval mode toggle, document upload, and evidence score cards.
-7. **Milestone 7:** Offline 3-way evaluation harness (`eval/benchmark_queries.json`, `eval/run_eval.py`) + `pytest` unit/security test suite (`tests/`).
-8. **Milestone 8:** Run benchmark, paste actual `Recall@5` / `MRR` metrics into `README.md`, and push final repo to GitHub.
