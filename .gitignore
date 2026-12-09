@@ -1,0 +1,21 @@
+# Environment & secrets
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# Runtime RAG indexes & user uploads
+data/chroma_db/
+data/uploads/
+data/chunks_store.json
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,25 @@
+# Web framework & API
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+pydantic>=2.0
+python-multipart>=0.0.9
+python-dotenv>=1.0.1
+
+# Document parsing
+pypdf>=5.0.0
+
+# Retrieval & reranking
+chromadb>=0.5.0
+sentence-transformers>=3.0.0
+rank-bm25>=0.2.2
+
+# LLM providers & retries
+google-genai>=1.0.0
+groq>=0.11.0
+tenacity>=9.0.0
+
+# Evaluation & testing
+pandas>=2.2.0
+numpy>=1.26.0
+pytest>=8.0.0
+httpx>=0.27.0
