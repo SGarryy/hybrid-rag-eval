@@ -1,5 +1,7 @@
 """Unit tests for tokenizer, RRF math, BM25 exact matching, reranker, and LLM router."""
 
+import uuid
+
 import numpy as np
 import pytest
 
@@ -18,12 +20,13 @@ class _DistractorEmbedder:
         vectors = []
         for text in texts:
             lowered = text.lower()
-            if "distractor" in lowered or "settlement" in lowered and "err_pay_904" not in lowered:
-                vectors.append([1.0, 0.0, 0.0])
-            elif "err_pay_904_shard_lock" in lowered:
-                vectors.append([0.2, 0.98, 0.0])
+            # Only the exact target chunk gets an orthogonal vector; the query
+            # and distractor both align with [1.0, 0.0, 0.0] to simulate
+            # dense vector lexical blindness.
+            if lowered.startswith("fix err_pay_904_shard_lock"):
+                vectors.append([0.0, 1.0, 0.0])
             else:
-                vectors.append([0.0, 0.0, 1.0])
+                vectors.append([1.0, 0.0, 0.0])
         return np.array(vectors, dtype=float)
 
 
@@ -72,6 +75,7 @@ def test_bm25_exact_match_rescues_vector_distractor():
         embedder=_DistractorEmbedder(),
         top_k_candidates=5,
         top_k_final=2,
+        collection_name=f"test_{uuid.uuid4().hex[:8]}",
     )
     chunks = [
         ChunkRecord(
@@ -79,7 +83,7 @@ def test_bm25_exact_match_rescues_vector_distractor():
             doc_id="doc.md",
             page_num=1,
             chunk_index=0,
-            text="Distractor settlement overview discussing general billing cycles.",
+            text="Distractor overview discussing general payment billing cycles.",
         ),
         ChunkRecord(
             chunk_id="doc.md::p1::c1",
@@ -88,13 +92,20 @@ def test_bm25_exact_match_rescues_vector_distractor():
             chunk_index=1,
             text="Fix ERR_PAY_904_SHARD_LOCK by pausing duplicate settlement cron workers.",
         ),
+        ChunkRecord(
+            chunk_id="doc.md::p1::c2",
+            doc_id="doc.md",
+            page_num=1,
+            chunk_index=2,
+            text="Unrelated logging format note.",
+        ),
     ]
     retriever.index_chunks(new_chunks=chunks, all_chunks=chunks)
 
-    vector_hits = retriever.retrieve("ERR_PAY_904_SHARD_LOCK settlement", mode="vector_only", top_k_final=1)
+    vector_hits = retriever.retrieve("ERR_PAY_904_SHARD_LOCK", mode="vector_only", top_k_final=1)
     assert vector_hits[0].chunk_id == "doc.md::p1::c0"
 
-    hybrid_hits = retriever.retrieve("ERR_PAY_904_SHARD_LOCK settlement", mode="hybrid_rrf", top_k_final=2)
+    hybrid_hits = retriever.retrieve("ERR_PAY_904_SHARD_LOCK", mode="hybrid_rrf", top_k_final=2)
     assert hybrid_hits[0].chunk_id == "doc.md::p1::c1"
     assert hybrid_hits[0].bm25_score is not None and hybrid_hits[0].bm25_score > 0
 
@@ -118,7 +129,11 @@ def test_cross_reranker_sorts_and_enforces_refusal_threshold():
 
 
 def test_pipeline_early_refusal_bypasses_llm(monkeypatch):
-    retriever = HybridRetriever(chroma_dir=None, embedder=_DistractorEmbedder())
+    retriever = HybridRetriever(
+        chroma_dir=None,
+        embedder=_DistractorEmbedder(),
+        collection_name=f"test_{uuid.uuid4().hex[:8]}",
+    )
     chunks = [
         ChunkRecord(
             chunk_id="doc.md::p1::c0",

@@ -1,5 +1,7 @@
 """Security and API integration tests for upload controls, path traversal, and prompt isolation."""
 
+import uuid
+
 from fastapi.testclient import TestClient
 import numpy as np
 
@@ -60,7 +62,11 @@ def _make_minimal_pdf(text_payload: str) -> bytes:
 
 
 def _build_test_client(tmp_path, max_upload_mb: int = 1) -> tuple[TestClient, DocumentIngestor]:
-    retriever = HybridRetriever(chroma_dir=None, embedder=_FastEmbedder())
+    retriever = HybridRetriever(
+        chroma_dir=None,
+        embedder=_FastEmbedder(),
+        collection_name=f"sec_{uuid.uuid4().hex[:8]}",
+    )
     ingestor = DocumentIngestor(
         corpus_dir=tmp_path / "corpus",
         upload_dir=tmp_path / "uploads",
@@ -174,7 +180,11 @@ def test_valid_pdf_upload_health_documents_and_ask_flow(tmp_path):
 
 
 def test_prompt_injection_xml_context_isolation(tmp_path):
-    retriever = HybridRetriever(chroma_dir=None, embedder=_FastEmbedder())
+    retriever = HybridRetriever(
+        chroma_dir=None,
+        embedder=_FastEmbedder(),
+        collection_name=f"sec_{uuid.uuid4().hex[:8]}",
+    )
     reranker = CrossReranker(threshold=-2.0, model=_PassingCrossModel())
     pipeline = HybridRAGPipeline(
         retriever=retriever,

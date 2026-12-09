@@ -77,6 +77,7 @@ class HybridRetriever:
         top_k_final: int = settings.top_k_final,
         embedder: Optional[Any] = None,
         chroma_client: Optional[Any] = None,
+        collection_name: str = "hybrid_rag_chunks",
     ) -> None:
         self.rrf_k = rrf_k
         self.top_k_candidates = top_k_candidates
@@ -93,7 +94,7 @@ class HybridRetriever:
             self.client = chromadb.EphemeralClient()
 
         self.collection = self.client.get_or_create_collection(
-            name="hybrid_rag_chunks",
+            name=collection_name,
             metadata={"hnsw:space": "cosine"},
         )
 
