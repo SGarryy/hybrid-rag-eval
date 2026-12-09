@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>hybrid-rag-eval — Hybrid Retrieval & Rerank Workbench</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen antialiased">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <!-- Top Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-slate-800">
+      <div>
+        <div class="flex items-center gap-3">
+          <h1 class="text-2xl font-bold tracking-tight text-white">hybrid-rag-eval</h1>
+          <span id="healthBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+            Loading index...
+          </span>
+        </div>
+        <p class="text-sm text-slate-400 mt-1">
+          ChromaDB Dense + BM25Okapi Sparse + RRF (k=60) + MS-MARCO Cross-Encoder Reranker
+        </p>
+      </div>
+      <div class="text-xs text-slate-400 font-mono bg-slate-900 border border-slate-800 rounded-lg px-3 py-2">
+        Refusal Gate: Cross-Encoder logit &lt; -2.0
+      </div>
+    </header>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-6">
+      <!-- Left Sidebar: Upload & Indexed Documents -->
+      <aside class="lg:col-span-4 space-y-6">
+        <!-- Upload Card -->
+        <section class="bg-slate-900/80 border border-slate-800 rounded-xl p-5">
+          <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-300">
+            Upload Technical Document
+          </h2>
+          <p class="text-xs text-slate-400 mt-1">
+            Accepts digital <code class="text-slate-200">.pdf</code> or <code class="text-slate-200">.md</code> up to 10 MB. Image-only scanned PDFs are rejected.
+          </p>
+
+          <form id="uploadForm" class="mt-4 space-y-3">
+            <input
+              id="fileInput"
+              type="file"
+              accept=".pdf,.md"
+              class="block w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-600 file:text-white hover:file:bg-indigo-500 cursor-pointer bg-slate-950 border border-slate-800 rounded-lg"
+            />
+            <button
+              id="uploadBtn"
+              type="submit"
+              class="w-full py-2 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-sm font-medium text-white transition"
+            >
+              Index Document
+            </button>
+          </form>
+
+          <div id="uploadStatus" class="hidden mt-3 text-xs rounded-lg p-3 border"></div>
+        </section>
+
+        <!-- Indexed Documents Card -->
+        <section class="bg-slate-900/80 border border-slate-800 rounded-xl p-5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-300">
+              Indexed Corpus
+            </h2>
+            <button
+              id="refreshDocsBtn"
+              type="button"
+              class="text-xs text-indigo-400 hover:text-indigo-300"
+            >
+              Refresh
+            </button>
+          </div>
+          <ul id="documentsList" class="mt-3 space-y-2 max-h-80 overflow-y-auto pr-1 text-xs">
+            <li class="text-slate-500">Loading documents...</li>
+          </ul>
+        </section>
+
+        <!-- Sample Queries -->
+        <section class="bg-slate-900/80 border border-slate-800 rounded-xl p-5">
+          <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-300">
+            Quick Test Queries
+          </h2>
+          <div class="mt-3 flex flex-col gap-2">
+            <button type="button" class="sample-q text-left text-xs px-3 py-2 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-300 transition">
+              What causes ERR_409_CONFLICT and how do I resolve it?
+            </button>
+            <button type="button" class="sample-q text-left text-xs px-3 py-2 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-300 transition">
+              Which CLI flags configure --max-workers=8 and --ack-deadline in taskd?
+            </button>
+            <button type="button" class="sample-q text-left text-xs px-3 py-2 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-300 transition">
+              How do I recover a diverged PostgreSQL primary after ERR_PG_615_WAL_DIVERGENCE?
+            </button>
+            <button type="button" class="sample-q text-left text-xs px-3 py-2 rounded-lg bg-slate-950 hover:bg-slate-800 border border-amber-500/30 text-amber-200 transition">
+              What is the Kubernetes GPU scheduling quota for PyTorch training jobs?
+            </button>
+          </div>
+        </section>
+      </aside>
+
+      <!-- Main Column: Mode Toggle, Query Box, Answer & Evidence Inspector -->
+      <main class="lg:col-span-8 space-y-6">
+        <!-- Query & Mode Panel -->
+        <section class="bg-slate-900/80 border border-slate-800 rounded-xl p-5">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+            <span class="text-sm font-semibold uppercase tracking-wider text-slate-300">
+              Retrieval Pipeline Mode
+            </span>
+            <div class="inline-flex rounded-lg bg-slate-950 p-1 border border-slate-800" role="group" aria-label="Retrieval mode">
+              <button
+                type="button"
+                data-mode="vector_only"
+                class="mode-btn px-3 py-1.5 text-xs font-medium rounded-md text-slate-400 hover:text-white transition"
+              >
+                Vector-Only
+              </button>
+              <button
+                type="button"
+                data-mode="hybrid_rrf"
+                class="mode-btn px-3 py-1.5 text-xs font-medium rounded-md text-slate-400 hover:text-white transition"
+              >
+                Hybrid RRF
+              </button>
+              <button
+                type="button"
+                data-mode="hybrid_rerank"
+                class="mode-btn px-3 py-1.5 text-xs font-medium rounded-md bg-indigo-600 text-white transition"
+              >
+                Hybrid + Reranker
+              </button>
+            </div>
+          </div>
+
+          <p id="modeDescription" class="text-xs text-slate-400 mb-4">
+            <strong class="text-slate-200">Hybrid + Reranker:</strong> Fuses Top-15 Dense + Top-15 BM25 via RRF (k=60), rescores with Cross-Encoder, and refuses below logit -2.0.
+          </p>
+
+          <form id="askForm" class="flex flex-col sm:flex-row gap-3">
+            <input
+              id="queryInput"
+              type="text"
+              minlength="3"
+              maxlength="500"
+              required
+              placeholder="Ask about an error code (ERR_PAY_904_SHARD_LOCK), CLI flag, or architecture runbook..."
+              class="flex-1 rounded-lg bg-slate-950 border border-slate-700 px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+            />
+            <button
+              id="askBtn"
+              type="submit"
+              class="px-5 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-sm font-semibold text-white transition whitespace-nowrap"
+            >
+              Run Query
+            </button>
+          </form>
+        </section>
+
+        <!-- Answer Card -->
+        <section id="answerSection" class="hidden bg-slate-900/80 border border-slate-800 rounded-xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
+            <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-300">
+              Grounded Answer
+            </h2>
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <span id="modeBadge" class="px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-200 font-mono"></span>
+              <span id="providerBadge" class="px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 font-mono"></span>
+              <span id="latencyBadge" class="px-2.5 py-0.5 rounded-full bg-slate-800 text-emerald-300 font-mono"></span>
+              <span id="refusedBadge" class="hidden px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 font-semibold">
+                REFUSED
+              </span>
+            </div>
+          </div>
+
+          <div id="answerBody" class="text-sm leading-relaxed text-slate-100 whitespace-pre-wrap"></div>
+        </section>
+
+        <!-- Top-4 Evidence Score Inspector -->
+        <section id="evidenceSection" class="hidden space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-300">
+              Top-4 Evidence Inspector
+            </h2>
+            <span class="text-xs text-slate-400">Click any card to expand chunk text</span>
+          </div>
+          <div id="evidenceCards" class="space-y-3"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const MODE_INFO = {
+      vector_only: "Vector-Only: Top-4 chunks from ChromaDB dense cosine similarity (all-MiniLM-L6-v2).",
+      hybrid_rrf: "Hybrid RRF: Fuses Top-15 Dense + Top-15 BM25Okapi via Reciprocal Rank Fusion (k=60), returning Top-4.",
+      hybrid_rerank: "Hybrid + Reranker: Fuses Top-15 Dense + Top-15 BM25 via RRF (k=60), rescores with Cross-Encoder, and refuses below logit -2.0."
+    };
+
+    let currentMode = "hybrid_rerank";
+
+    function escapeHtml(str) {
+      const div = document.createElement("div");
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    function formatCitationHighlights(text) {
+      const escaped = escapeHtml(text);
+      return escaped.replace(
+        /\[([a-zA-Z0-9._-]+:p\d+)\]/g,
+        '<span class="inline-block px-1.5 py-0.5 mx-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-mono text-xs">[$1]</span>'
+      );
+    }
+
+    function fmtScore(val) {
+      return val === null || val === undefined ? "—" : Number(val).toFixed(4);
+    }
+
+    async function loadHealthAndDocs() {
+      try {
+        const [healthRes, docsRes] = await Promise.all([
+          fetch("/api/health"),
+          fetch("/api/documents")
+        ]);
+        if (healthRes.ok) {
+          const h = await healthRes.json();
+          document.getElementById("healthBadge").innerHTML =
+            `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>${h.indexed_docs} docs · ${h.indexed_chunks} chunks`;
+        }
+        if (docsRes.ok) {
+          const data = await docsRes.json();
+          const list = document.getElementById("documentsList");
+          if (!data.documents.length) {
+            list.innerHTML = '<li class="text-slate-500">No documents indexed yet.</li>';
+            return;
+          }
+          list.innerHTML = data.documents.map((doc) => `
+            <li class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-slate-950 border border-slate-800">
+              <span class="font-mono text-slate-200 truncate" title="${escapeHtml(doc.doc_id)}">${escapeHtml(doc.doc_id)}</span>
+              <span class="text-slate-400 whitespace-nowrap">${doc.pages}p · ${doc.chunks}c</span>
+            </li>
+          `).join("");
+        }
+      } catch (err) {
+        console.error("Failed to load health/documents:", err);
+      }
+    }
+
+    // Mode toggle buttons
+    document.querySelectorAll(".mode-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        currentMode = btn.dataset.mode;
+        document.querySelectorAll(".mode-btn").forEach((b) => {
+          const active = b.dataset.mode === currentMode;
+          b.className = active
+            ? "mode-btn px-3 py-1.5 text-xs font-medium rounded-md bg-indigo-600 text-white transition"
+            : "mode-btn px-3 py-1.5 text-xs font-medium rounded-md text-slate-400 hover:text-white transition";
+        });
+        document.getElementById("modeDescription").innerHTML =
+          `<strong class="text-slate-200">${escapeHtml(btn.textContent.trim())}:</strong> ${escapeHtml(MODE_INFO[currentMode].split(": ")[1])}`;
+      });
+    });
+
+    // Quick sample query buttons
+    document.querySelectorAll(".sample-q").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.getElementById("queryInput").value = btn.textContent.trim();
+        document.getElementById("askForm").dispatchEvent(new Event("submit"));
+      });
+    });
+
+    document.getElementById("refreshDocsBtn").addEventListener("click", loadHealthAndDocs);
+
+    // Document Upload Handler
+    document.getElementById("uploadForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const input = document.getElementById("fileInput");
+      const statusEl = document.getElementById("uploadStatus");
+      const btn = document.getElementById("uploadBtn");
+
+      if (!input.files.length) {
+        statusEl.className = "mt-3 text-xs rounded-lg p-3 border bg-amber-500/10 border-amber-500/30 text-amber-300";
+        statusEl.textContent = "Please choose a .pdf or .md file first.";
+        statusEl.classList.remove("hidden");
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append("file", input.files[0]);
+
+      btn.disabled = true;
+      btn.textContent = "Indexing...";
+      statusEl.classList.add("hidden");
+
+      try {
+        const res = await fetch("/api/upload", { method: "POST", body: formData });
+        const body = await res.json();
+        if (!res.ok) {
+          throw new Error(body.detail || `Upload failed (${res.status})`);
+        }
+        statusEl.className = "mt-3 text-xs rounded-lg p-3 border bg-emerald-500/10 border-emerald-500/30 text-emerald-300";
+        statusEl.textContent = `Indexed ${body.doc_id} (${body.pages} page(s), ${body.chunks_added} chunks).`;
+        statusEl.classList.remove("hidden");
+        input.value = "";
+        await loadHealthAndDocs();
+      } catch (err) {
+        statusEl.className = "mt-3 text-xs rounded-lg p-3 border bg-rose-500/10 border-rose-500/30 text-rose-300";
+        statusEl.textContent = err.message;
+        statusEl.classList.remove("hidden");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Index Document";
+      }
+    });
+
+    // Ask Query Handler
+    document.getElementById("askForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const query = document.getElementById("queryInput").value.trim();
+      if (query.length < 3) return;
+
+      const askBtn = document.getElementById("askBtn");
+      askBtn.disabled = true;
+      askBtn.textContent = "Retrieving...";
+
+      try {
+        const res = await fetch("/api/ask", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query, mode: currentMode })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || `Query failed (${res.status})`);
+        }
+
+        document.getElementById("answerSection").classList.remove("hidden");
+        document.getElementById("modeBadge").textContent = data.mode;
+        document.getElementById("providerBadge").textContent = `provider: ${data.provider_used}`;
+        document.getElementById("latencyBadge").textContent = `${data.latency_ms} ms`;
+
+        const refusedBadge = document.getElementById("refusedBadge");
+        if (data.refused) {
+          refusedBadge.classList.remove("hidden");
+        } else {
+          refusedBadge.classList.add("hidden");
+        }
+
+        document.getElementById("answerBody").innerHTML = formatCitationHighlights(data.answer);
+
+        const evidenceSection = document.getElementById("evidenceSection");
+        const cardsContainer = document.getElementById("evidenceCards");
+        if (data.sources && data.sources.length) {
+          evidenceSection.classList.remove("hidden");
+          cardsContainer.innerHTML = data.sources.map((src, idx) => {
+            const rerankBad = src.rerank_score !== null && src.rerank_score !== undefined && src.rerank_score < -2.0;
+            const rerankClass = rerankBad
+              ? "bg-rose-500/15 text-rose-300 border-rose-500/30"
+              : "bg-emerald-500/15 text-emerald-300 border-emerald-500/30";
+            return `
+              <details ${idx === 0 ? "open" : ""} class="group bg-slate-900/80 border border-slate-800 rounded-xl overflow-hidden">
+                <summary class="cursor-pointer list-none px-4 py-3 flex flex-wrap items-center justify-between gap-2 hover:bg-slate-800/50 transition">
+                  <div class="flex items-center gap-2">
+                    <span class="text-xs font-bold text-slate-400">#${idx + 1}</span>
+                    <span class="font-mono text-xs px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+                      ${escapeHtml(src.citation)}
+                    </span>
+                    <span class="text-xs text-slate-500 font-mono truncate max-w-[200px]">${escapeHtml(src.chunk_id)}</span>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
+                    <span class="px-2 py-0.5 rounded bg-slate-950 border border-slate-800 text-slate-300">
+                      Dense: ${fmtScore(src.dense_score)}
+                    </span>
+                    <span class="px-2 py-0.5 rounded bg-slate-950 border border-slate-800 text-slate-300">
+                      BM25: ${fmtScore(src.bm25_score)}
+                    </span>
+                    <span class="px-2 py-0.5 rounded bg-slate-950 border border-slate-800 text-sky-300">
+                      RRF: ${fmtScore(src.rrf_score)}
+                    </span>
+                    ${src.rerank_score !== null && src.rerank_score !== undefined ? `
+                      <span class="px-2 py-0.5 rounded border ${rerankClass}">
+                        Rerank: ${fmtScore(src.rerank_score)}
+                      </span>
+                    ` : ""}
+                  </div>
+                </summary>
+                <div class="px-4 py-3 border-t border-slate-800 bg-slate-950/70">
+                  <pre class="text-xs text-slate-300 whitespace-pre-wrap font-mono leading-relaxed">${escapeHtml(src.text)}</pre>
+                </div>
+              </details>
+            `;
+          }).join("");
+        } else {
+          evidenceSection.classList.add("hidden");
+          cardsContainer.innerHTML = "";
+        }
+      } catch (err) {
+        document.getElementById("answerSection").classList.remove("hidden");
+        document.getElementById("answerBody").innerHTML =
+          `<span class="text-rose-400">${escapeHtml(err.message)}</span>`;
+      } finally {
+        askBtn.disabled = false;
+        askBtn.textContent = "Run Query";
+      }
+    });
+
+    loadHealthAndDocs();
+  </script>
+</body>
+</html>
